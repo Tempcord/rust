@@ -85,6 +85,10 @@ impl Music {
 }
 ```
 
+Two `impl`s may declare the same command when both hold only subcommands and agree on its
+permissions: they fold into one, so `/user` can keep its account subcommands in one module and
+its records subcommands in another. Each half keeps its own middleware.
+
 ### Components
 
 ```rust
@@ -194,4 +198,4 @@ See [http/README.md](https://github.com/Tempcord/rust/blob/main/http/README.md).
 
 ## Not ported yet
 
-Pagination, the direct-message helper, activity entry points and `chunkMembers`.
+Pagination and `chunkMembers`.

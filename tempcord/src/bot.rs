@@ -1,7 +1,7 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
-use serenity::all::{Cache, CacheHttp, Context as SerenityContext, Http};
+use serenity::all::{Cache, CacheHttp, Context as SerenityContext, CreateMessage, Http, UserId};
 
 use crate::Tempcord;
 
@@ -52,6 +52,25 @@ impl Bot {
     /// A service given to the builder; handlers usually take `Inject<T>` instead.
     pub fn service<T: Send + Sync + 'static>(&self) -> Option<Arc<T>> {
         self.tempcord.service::<T>()
+    }
+
+    /// Sends someone a direct message, best effort: whether it arrived.
+    ///
+    /// A member who closed their DMs, blocked the bot or shares no server with it can't be
+    /// written to, and that is ordinary rather than an error. The failure is logged and the
+    /// caller decides whether it matters.
+    pub async fn direct_message(&self, user: UserId, message: CreateMessage) -> bool {
+        let sent = async {
+            let channel = user.create_dm_channel(self.http()).await?;
+            channel.send_message(self.http(), message).await
+        };
+        match sent.await {
+            Ok(_) => true,
+            Err(error) => {
+                tracing::info!(target: "tempcord", "Could not message {user} directly: {error}");
+                false
+            }
+        }
     }
 }
 

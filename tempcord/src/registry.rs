@@ -60,11 +60,12 @@ impl Tempcord {
             }
         }
 
-        registry.commands.sort_by(|a, b| a.name.cmp(&b.name));
+        registry.commands.sort_by(|a, b| a.name.cmp(&b.name).then(a.source.cmp(b.source)));
         registry.listeners.sort_by_key(|listener| listener.source);
         registry.component_defs.sort_by_key(|component| component.source);
 
         let mut errors = Vec::new();
+        registry.commands = fold(std::mem::take(&mut registry.commands), &mut errors);
         registry.check_commands(&mut errors);
         registry.compile_components(&mut errors);
 
@@ -260,6 +261,86 @@ impl Tempcord {
         }
 
         (global, guilds)
+    }
+}
+
+/// Folds declarations of one command into one, so its subcommands can live next to the code
+/// they belong to: `/user` can hold an account half and a records half, each in its module.
+///
+/// Only commands made of subcommands fold, and only when they agree on what Discord is told
+/// about the command as a whole. Each half keeps its own middleware: it moves onto that half's
+/// groups and subcommands, in the order it would have run.
+fn fold(commands: Vec<CommandDef>, errors: &mut Vec<String>) -> Vec<CommandDef> {
+    let mut folded: Vec<CommandDef> = Vec::with_capacity(commands.len());
+
+    for command in commands {
+        let same = folded.iter_mut().find(|c| {
+            c.name == command.name && c.guild == command.guild && kind_code(c.kind) == kind_code(command.kind)
+        });
+        let Some(first) = same else {
+            folded.push(command);
+            continue;
+        };
+
+        let (CommandBody::Subcommands(_), CommandBody::Subcommands(_)) = (&first.body, &command.body) else {
+            // Reported as declared twice by the check that follows.
+            folded.push(command);
+            continue;
+        };
+
+        if first.permissions != command.permissions
+            || first.direct_message != command.direct_message
+            || first.nsfw != command.nsfw
+        {
+            errors.push(format!(
+                "`{}` is declared by both `{}` and `{}` with different permissions, direct-message or NSFW settings",
+                command.name, first.source, command.source
+            ));
+            continue;
+        }
+
+        if first.description.is_empty() {
+            first.description = command.description.clone();
+        }
+        if first.translation_key.is_none() {
+            first.translation_key = command.translation_key.clone();
+        }
+
+        let first_middleware = std::mem::take(&mut first.middleware);
+        push_down(first, &first_middleware);
+        let mut second = command;
+        let second_middleware = std::mem::take(&mut second.middleware);
+        push_down(&mut second, &second_middleware);
+
+        for group in second.groups {
+            if first.groups.iter().any(|g| g.name == group.name) {
+                errors.push(format!(
+                    "`{}`: group `{}` is declared by both `{}` and `{}`",
+                    first.name, group.name, first.source, second.source
+                ));
+            }
+            first.groups.push(group);
+        }
+        if let (CommandBody::Subcommands(into), CommandBody::Subcommands(from)) = (&mut first.body, second.body) {
+            into.extend(from);
+        }
+    }
+
+    folded
+}
+
+/// Moves a command's own middleware onto its groups and its subcommands outside groups.
+fn push_down(command: &mut CommandDef, middleware: &[Arc<dyn Middleware>]) {
+    if middleware.is_empty() {
+        return;
+    }
+    for group in &mut command.groups {
+        group.middleware.splice(0..0, middleware.iter().cloned());
+    }
+    if let CommandBody::Subcommands(subcommands) = &mut command.body {
+        for subcommand in subcommands.iter_mut().filter(|s| s.group.is_none()) {
+            subcommand.middleware.splice(0..0, middleware.iter().cloned());
+        }
     }
 }
 
@@ -477,4 +558,91 @@ fn build_options(
             option
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definition::{GroupDef, SubcommandDef};
+    use crate::{Context, Next};
+    use async_trait::async_trait;
+    use serenity::all::Permissions;
+
+    struct Mark;
+
+    #[async_trait]
+    impl Middleware for Mark {
+        async fn handle(&self, ctx: &Context, next: Next<'_>) -> crate::Result<()> {
+            next.run(ctx).await
+        }
+    }
+
+    fn run(_: Context) -> crate::definition::BoxFuture<crate::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn subcommand(name: &str, group: Option<&str>) -> SubcommandDef {
+        SubcommandDef {
+            name: name.to_owned(),
+            description: name.to_owned(),
+            group: group.map(str::to_owned),
+            middleware: Vec::new(),
+            handler: HandlerDef { options: Vec::new(), run },
+        }
+    }
+
+    fn half(source: &'static str, subcommands: Vec<SubcommandDef>, middleware: bool) -> CommandDef {
+        CommandDef {
+            name: "user".to_owned(),
+            description: String::new(),
+            kind: CommandType::ChatInput,
+            guild: None,
+            permissions: Some(Permissions::ADMINISTRATOR),
+            direct_message: false,
+            nsfw: false,
+            translation_key: None,
+            middleware: if middleware { vec![Arc::new(Mark)] } else { Vec::new() },
+            groups: Vec::new(),
+            body: CommandBody::Subcommands(subcommands),
+            source,
+        }
+    }
+
+    #[test]
+    fn halves_of_one_command_fold_together() {
+        let mut accounts = half("apex", vec![subcommand("link", None)], false);
+        accounts.description = "Accounts and records".to_owned();
+        let mut records = half("records", vec![subcommand("profile", None), subcommand("all", Some("bans"))], true);
+        records.groups.push(GroupDef { name: "bans".to_owned(), description: "Bans".to_owned(), middleware: Vec::new() });
+
+        let mut errors = Vec::new();
+        let folded = fold(vec![accounts, records], &mut errors);
+
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(folded.len(), 1);
+        let user = &folded[0];
+        assert_eq!(user.description, "Accounts and records");
+        assert!(user.middleware.is_empty());
+        let CommandBody::Subcommands(subcommands) = &user.body else { panic!() };
+        let names: Vec<_> = subcommands.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["link", "profile", "all"]);
+        // The records half's middleware stays on the records half.
+        assert_eq!(subcommands[0].middleware.len(), 0);
+        assert_eq!(subcommands[1].middleware.len(), 1);
+        assert_eq!(user.groups[0].middleware.len(), 1);
+        assert_eq!(subcommands[2].middleware.len(), 0, "a grouped subcommand gets it from its group");
+    }
+
+    #[test]
+    fn halves_that_disagree_are_refused() {
+        let accounts = half("apex", vec![subcommand("link", None)], false);
+        let mut records = half("records", vec![subcommand("profile", None)], false);
+        records.permissions = None;
+
+        let mut errors = Vec::new();
+        fold(vec![accounts, records], &mut errors);
+
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("different permissions"));
+    }
 }
