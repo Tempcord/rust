@@ -9,6 +9,7 @@ members = [
     "http",
     "http/path",
     "http/macros",
+    "database",
     "bot",
 ]
 

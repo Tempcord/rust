@@ -1,0 +1,23 @@
+[package]
+name = "tempcord-database"
+description = "A database for Tempcord bots: SeaORM on MySQL or SQLite, with migrations that run as the bot starts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["discord", "bot", "database", "migrations"]
+categories = ["database"]
+readme = "README.md"
+
+[dependencies]
+async-trait = "0.1"
+inventory = "0.3"
+sea-orm = { version = "2", default-features = false, features = ["macros", "with-chrono", "with-json", "sqlx-mysql", "sqlx-sqlite", "runtime-tokio-rustls"] }
+tempcord = { workspace = true }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
