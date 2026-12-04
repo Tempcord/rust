@@ -14,7 +14,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -24,11 +24,11 @@ homepage = "https://tempcord.dev"
 
 # Path for this workspace, version for crates.io: publishing swaps one for the other.
 [workspace.dependencies]
-tempcord = { path = "tempcord", version = "0.1.0" }
-tempcord-macros = { path = "macros", version = "0.1.0" }
-tempcord-tasks = { path = "tasks", version = "0.1.0" }
-tempcord-tasks-macros = { path = "tasks/macros", version = "0.1.0" }
-tempcord-cron = { path = "tasks/cron", version = "0.1.0" }
-tempcord-http = { path = "http", version = "0.1.0" }
-tempcord-http-macros = { path = "http/macros", version = "0.1.0" }
-tempcord-http-path = { path = "http/path", version = "0.1.0" }
+tempcord = { path = "tempcord", version = "0.2.0" }
+tempcord-macros = { path = "macros", version = "0.2.0" }
+tempcord-tasks = { path = "tasks", version = "0.2.0" }
+tempcord-tasks-macros = { path = "tasks/macros", version = "0.2.0" }
+tempcord-cron = { path = "tasks/cron", version = "0.2.0" }
+tempcord-http = { path = "http", version = "0.2.0" }
+tempcord-http-macros = { path = "http/macros", version = "0.2.0" }
+tempcord-http-path = { path = "http/path", version = "0.2.0" }

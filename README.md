@@ -20,9 +20,10 @@ one stops the build, and the rest stop the bot at boot.
 
 ```toml
 [dependencies]
-tempcord = "0.1"
-tempcord-tasks = "0.1"   # optional: #[task]
-tempcord-http = "0.1"    # optional: #[route]
+tempcord = "0.2"
+tempcord-tasks = "0.2"      # optional: #[task]
+tempcord-http = "0.2"       # optional: #[route]
+tempcord-database = "0.2"   # optional: SeaORM with migrations
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

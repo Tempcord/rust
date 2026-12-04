@@ -2994,7 +2994,7 @@ checksum = "7b2093cf4c8eb1e67749a6762251bc9cd836b6fc171623bd0a9d324d37af2417"
 
 [[package]]
 name = "tempcord"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3011,7 +3011,7 @@ dependencies = [
 
 [[package]]
 name = "tempcord-bot"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mimalloc",
  "serde_json",
@@ -3023,11 +3023,11 @@ dependencies = [
 
 [[package]]
 name = "tempcord-cron"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "tempcord-database"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "inventory",
@@ -3039,7 +3039,7 @@ dependencies = [
 
 [[package]]
 name = "tempcord-http"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -3061,7 +3061,7 @@ dependencies = [
 
 [[package]]
 name = "tempcord-http-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3071,11 +3071,11 @@ dependencies = [
 
 [[package]]
 name = "tempcord-http-path"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "tempcord-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3084,7 +3084,7 @@ dependencies = [
 
 [[package]]
 name = "tempcord-tasks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3098,7 +3098,7 @@ dependencies = [
 
 [[package]]
 name = "tempcord-tasks-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
