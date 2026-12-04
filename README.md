@@ -155,7 +155,7 @@ async fn rotate_status(bot: &Bot, library: Inject<Library>) { … }
 async fn standup(bot: &Bot) -> tempcord::Result { … }
 ```
 
-See [tasks/README.md](https://github.com/Tempcord/tempcord-rs/blob/main/tasks/README.md).
+See [tasks/README.md](https://github.com/Tempcord/rust/blob/main/tasks/README.md).
 
 ### HTTP
 
@@ -169,7 +169,7 @@ async fn member(bot: &Bot, guild: u64, member: String) -> tempcord::Result<Respo
 async fn webhook(request: &Request, bot: &Bot) -> tempcord::Result { … }
 ```
 
-See [http/README.md](https://github.com/Tempcord/tempcord-rs/blob/main/http/README.md).
+See [http/README.md](https://github.com/Tempcord/rust/blob/main/http/README.md).
 
 ## From PHP to Rust
 

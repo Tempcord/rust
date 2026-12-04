@@ -18,7 +18,7 @@ edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 authors = ["CyberWolf.Studio <hello@cyberwolf.studio>"]
-repository = "https://github.com/Tempcord/tempcord-rs"
+repository = "https://github.com/Tempcord/rust"
 homepage = "https://tempcord.dev"
 
 # Path for this workspace, version for crates.io: publishing swaps one for the other.
