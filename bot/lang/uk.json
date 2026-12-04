@@ -1,0 +1,16 @@
+{
+    "commands": {
+        "moderation": {
+            "description": "Інструменти модерації",
+            "report": {
+                "description": "Поскаржитися на учасника",
+                "member": { "description": "На кого скарга" }
+            },
+            "punish": { "description": "Покарати учасника" }
+        }
+    },
+    "wave": {
+        "greeting": "👋 Привіт, {name}!",
+        "back": "Помахати у відповідь"
+    }
+}

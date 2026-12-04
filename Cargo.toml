@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = [
+    "macros",
+    "tempcord",
+    "tasks",
+    "tasks/cron",
+    "tasks/macros",
+    "http",
+    "http/path",
+    "http/macros",
+    "bot",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+authors = ["CyberWolf.Studio <hello@cyberwolf.studio>"]
+repository = "https://github.com/Tempcord/tempcord-rs"
+homepage = "https://tempcord.dev"
+
+# Path for this workspace, version for crates.io: publishing swaps one for the other.
+[workspace.dependencies]
+tempcord = { path = "tempcord", version = "0.1.0" }
+tempcord-macros = { path = "macros", version = "0.1.0" }
+tempcord-tasks = { path = "tasks", version = "0.1.0" }
+tempcord-tasks-macros = { path = "tasks/macros", version = "0.1.0" }
+tempcord-cron = { path = "tasks/cron", version = "0.1.0" }
+tempcord-http = { path = "http", version = "0.1.0" }
+tempcord-http-macros = { path = "http/macros", version = "0.1.0" }
+tempcord-http-path = { path = "http/path", version = "0.1.0" }

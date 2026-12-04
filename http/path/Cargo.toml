@@ -1,0 +1,15 @@
+[package]
+name = "tempcord-http-path"
+description = "Route paths such as /guilds/{guild} for Tempcord HTTP, with no dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["http", "router", "tempcord"]
+categories = ["web-programming"]
+readme = "README.md"
+
+[dependencies]

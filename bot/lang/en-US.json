@@ -1,0 +1,6 @@
+{
+    "wave": {
+        "greeting": "👋 Hi, {name}!",
+        "back": "Wave back"
+    }
+}

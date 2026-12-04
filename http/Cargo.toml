@@ -1,0 +1,34 @@
+[package]
+name = "tempcord-http"
+description = "An HTTP server inside a Tempcord Discord bot, with routes declared like commands."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["discord", "bot", "http", "webhook"]
+categories = ["web-programming::http-server"]
+readme = "README.md"
+
+[dependencies]
+async-trait = "0.1"
+bytes = "1"
+tempcord-http-path = { workspace = true }
+hex = "0.4"
+hmac = "0.12"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+inventory = "0.3"
+serde = "1"
+serde_json = "1"
+sha2 = "0.10"
+tempcord = { workspace = true }
+tempcord-http-macros = { workspace = true }
+tokio = { version = "1", features = ["net", "rt", "macros"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["net", "rt", "macros", "io-util"] }

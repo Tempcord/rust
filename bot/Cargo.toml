@@ -1,0 +1,18 @@
+[package]
+name = "tempcord-bot"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "bot"
+
+[dependencies]
+mimalloc = "0.1"
+tempcord = { workspace = true }
+tempcord-tasks = { workspace = true }
+tempcord-http = { workspace = true }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
