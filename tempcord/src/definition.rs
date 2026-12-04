@@ -23,6 +23,17 @@ pub type AutocompleteFn = fn(Context, String) -> BoxFuture<crate::Result<Vec<Aut
 /// Runs a gateway event listener. It returns without doing anything for other events.
 pub type ListenerFn = fn(Bot, Arc<FullEvent>) -> BoxFuture<crate::Result<()>>;
 
+/// Runs a console command with the arguments after its name.
+pub type ConsoleFn = fn(Bot, Vec<String>) -> BoxFuture<crate::Result<()>>;
+
+/// A maintenance command run from the terminal, `cargo run -- name args…`: the bot's services
+/// and Discord's REST API, without the gateway.
+pub struct ConsoleDef {
+    pub name: String,
+    pub description: String,
+    pub run: ConsoleFn,
+}
+
 /// An application command: a slash command or a context menu.
 pub struct CommandDef {
     pub name: String,

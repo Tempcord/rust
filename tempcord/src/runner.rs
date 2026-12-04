@@ -73,6 +73,8 @@ pub struct TempcordBuilder {
     services: Services,
     plugins: Vec<Arc<dyn Plugin>>,
     translations: Option<Translations>,
+    entry_point: Option<(String, String)>,
+    consoles: Vec<crate::definition::ConsoleDef>,
 }
 
 impl Tempcord {
@@ -84,7 +86,7 @@ impl Tempcord {
 
 impl TempcordBuilder {
     pub fn new(config: TempcordConfig) -> Self {
-        Self { config, services: Services::default(), plugins: Vec::new(), translations: None }
+        Self { config, services: Services::default(), plugins: Vec::new(), translations: None, entry_point: None, consoles: Vec::new() }
     }
 
     pub fn token(mut self, token: impl Into<String>) -> Self {
@@ -125,6 +127,36 @@ impl TempcordBuilder {
         self
     }
 
+    /// Declare the app's Activity launcher, the command Discord shows in a voice channel and
+    /// answers itself by opening the Activity. Without it, registering would delete the one
+    /// Discord made when Activities were turned on.
+    pub fn launch_entry_point(mut self, name: impl Into<String>, description: impl Into<String>) -> Self {
+        self.entry_point = Some((name.into(), description.into()));
+        self
+    }
+
+    /// A command for the terminal, `cargo run -- <name> [args…]`, for maintenance that has no
+    /// place in Discord: it gets the bot's services and REST, and runs after the plugins boot.
+    ///
+    /// ```ignore
+    /// .console("cache:clear", "Empty the cache.", |bot, args| Box::pin(async move { … }))
+    /// ```
+    pub fn console(
+        mut self,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        run: crate::definition::ConsoleFn,
+    ) -> Self {
+        self.consoles.push(crate::definition::ConsoleDef { name: name.into(), description: description.into(), run });
+        self
+    }
+
+    /// A service already shared elsewhere, such as one another service also holds.
+    pub fn service_arc<T: Send + Sync + 'static>(mut self, service: Arc<T>) -> Self {
+        self.services.insert(service);
+        self
+    }
+
     pub fn plugin(mut self, plugin: impl Plugin) -> Self {
         self.plugins.push(Arc::new(plugin));
         self
@@ -152,6 +184,8 @@ impl TempcordBuilder {
         tempcord.services = self.services;
         tempcord.plugins.extend(self.plugins);
         tempcord.config = self.config;
+        tempcord.entry_point = self.entry_point;
+        tempcord.consoles = self.consoles;
         Ok(tempcord)
     }
 
@@ -180,6 +214,7 @@ impl TempcordBuilder {
                 tempcord.print_list();
                 Ok(())
             }
+            Some(Command::Console(args)) => tempcord.console(args).await,
         }
     }
 }
@@ -201,6 +236,9 @@ enum Command {
     Register,
     /// List the commands, components and listeners the bot declares.
     List,
+    /// A console command the bot declares; `list` shows them.
+    #[command(external_subcommand)]
+    Console(Vec<String>),
 }
 
 fn init_logging() {
@@ -260,6 +298,30 @@ impl Tempcord {
         }
     }
 
+    /// Run a console command: the plugins boot, then it runs against REST, without the gateway.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such command, a plugin fails to boot, or the command fails.
+    pub async fn console(self: Arc<Self>, mut args: Vec<String>) -> crate::Result<()> {
+        let name = if args.is_empty() { String::new() } else { args.remove(0) };
+        let Some(console) = self.consoles.iter().find(|console| console.name == name) else {
+            let known: Vec<&str> = self.consoles.iter().map(|console| console.name.as_str()).collect();
+            return Err(crate::Error::msg(format!(
+                "No console command `{name}`. The bot has: {}",
+                if known.is_empty() { "none".to_owned() } else { known.join(", ") }
+            )));
+        };
+
+        let token = self.config.token()?.to_owned();
+        let bot = Bot::new(Arc::new(Http::new(&token)), Arc::new(Cache::new()), Arc::clone(&self));
+        for plugin in self.plugins() {
+            plugin.boot(&bot).await?;
+        }
+
+        (console.run)(bot, args).await
+    }
+
     /// Send the bot's commands to Discord, replacing the whole set: a command deleted from the
     /// code disappears from Discord too. Run it when commands change rather than on every start.
     ///
@@ -314,6 +376,10 @@ impl Tempcord {
 
         for listener in self.listeners() {
             println!("on {}  {}", listener.event, listener.source);
+        }
+
+        for console in &self.consoles {
+            println!("console {}  {}", console.name, console.description);
         }
 
         for plugin in self.plugins() {

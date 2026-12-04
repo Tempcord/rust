@@ -133,8 +133,13 @@ impl FromOption for User {
 impl FromOption for UserId {
     const KIND: CommandOptionType = CommandOptionType::User;
 
+    /// Also an ID Discord sent without the user, as it does for the other options of an
+    /// autocomplete request.
     fn from_value(value: &ResolvedValue<'_>) -> Option<Self> {
-        User::from_value(value).map(|user| user.id)
+        match value {
+            ResolvedValue::Unresolved(serenity::all::Unresolved::User(id)) => Some(*id),
+            _ => User::from_value(value).map(|user| user.id),
+        }
     }
 }
 

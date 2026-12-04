@@ -29,6 +29,9 @@ pub struct Tempcord {
     pub(crate) services: Services,
     pub(crate) translations: Translations,
     pub(crate) config: crate::TempcordConfig,
+    /// The Activity launcher command, which Discord answers itself.
+    pub(crate) entry_point: Option<(String, String)>,
+    pub(crate) consoles: Vec<crate::definition::ConsoleDef>,
 }
 
 /// Where a command interaction leads: the middleware around it, outermost first, and the
@@ -243,6 +246,17 @@ impl Tempcord {
                 Some(guild) => guilds.entry(GuildId::new(guild)).or_default().push(create),
                 None => global.push(create),
             }
+        }
+
+        // Kept in the overwrite: a command left out of it is deleted, including the one Discord
+        // made when Activities were turned on.
+        if let Some((name, description)) = &self.entry_point {
+            global.push(
+                CreateCommand::new(name)
+                    .kind(CommandType::PrimaryEntryPoint)
+                    .description(description)
+                    .handler(serenity::all::EntryPointHandlerType::DiscordLaunchActivity),
+            );
         }
 
         (global, guilds)

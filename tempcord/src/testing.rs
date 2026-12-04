@@ -11,6 +11,15 @@
 //!
 //! assert_eq!(discord.replies()[0]["data"]["content"], "Ping, world!");
 //! ```
+//!
+//! Every request is answered `204 No Content` unless the test registers an answer for it with
+//! [`FakeDiscord::respond`], which is how a handler that reads from Discord (the guild's roles,
+//! a member) gets something to read:
+//!
+//! ```ignore
+//! discord.respond("GET", "/guilds/20/roles", 200, json!([{ "id": "1", "name": "PC", … }]));
+//! discord.respond("GET", "/guilds/20/members/30", 404, json!({ "code": 10007, "message": "Unknown Member" }));
+//! ```
 
 use std::sync::{Arc, Mutex};
 
@@ -29,10 +38,22 @@ pub struct Request {
     pub body: Value,
 }
 
+/// An answer registered with [`FakeDiscord::respond`].
+#[derive(Debug, Clone)]
+struct Canned {
+    method: String,
+    path: String,
+    status: u16,
+    body: Value,
+}
+
+type Answers = Arc<Mutex<Vec<Canned>>>;
+
 /// A stand-in for Discord's REST API on a local port.
 pub struct FakeDiscord {
     address: String,
     requests: Arc<Mutex<Vec<Request>>>,
+    answers: Answers,
 }
 
 impl FakeDiscord {
@@ -43,18 +64,31 @@ impl FakeDiscord {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free local port");
         let address = format!("http://{}", listener.local_addr().expect("bound"));
         let requests = Arc::new(Mutex::new(Vec::new()));
+        let answers: Answers = Arc::new(Mutex::new(Vec::new()));
         let recorded = Arc::clone(&requests);
+        let canned = Arc::clone(&answers);
 
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let recorded = Arc::clone(&recorded);
+                let canned = Arc::clone(&canned);
                 tokio::spawn(async move {
-                    let _ = answer(stream, &recorded).await;
+                    let _ = answer(stream, &recorded, &canned).await;
                 });
             }
         });
 
-        Self { address, requests }
+        Self { address, requests, answers }
+    }
+
+    /// Answer every later `method` request whose path ends with `path` with `status` and the
+    /// JSON `body`, instead of `204 No Content`. The query string is not part of the path, and
+    /// `path` is matched on whole segments, so `/guilds/20/members` is the member list and not
+    /// `/guilds/20/members/30`. Registering the same method and path again replaces the answer.
+    pub fn respond(&self, method: &str, path: &str, status: u16, body: Value) {
+        let mut answers = self.answers.lock().expect("not poisoned");
+        answers.retain(|canned| !(canned.method.eq_ignore_ascii_case(method) && canned.path == path));
+        answers.push(Canned { method: method.to_owned(), path: path.to_owned(), status, body });
     }
 
     /// A bot whose REST calls reach this fake.
@@ -82,7 +116,11 @@ impl FakeDiscord {
     }
 }
 
-async fn answer(stream: tokio::net::TcpStream, recorded: &Mutex<Vec<Request>>) -> std::io::Result<()> {
+async fn answer(
+    stream: tokio::net::TcpStream,
+    recorded: &Mutex<Vec<Request>>,
+    answers: &Mutex<Vec<Canned>>,
+) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
     reader.read_line(&mut line).await?;
@@ -107,12 +145,37 @@ async fn answer(stream: tokio::net::TcpStream, recorded: &Mutex<Vec<Request>>) -
     let mut body = vec![0; length];
     reader.read_exact(&mut body).await?;
     let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let canned = canned_for(answers, &method, &path);
     recorded.lock().expect("not poisoned").push(Request { method, path, body });
 
-    reader
-        .get_mut()
-        .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
-        .await
+    let response = match canned {
+        Some(canned) => {
+            let body = canned.body.to_string();
+            format!(
+                "HTTP/1.1 {} Canned\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                canned.status,
+                body.len()
+            )
+        }
+        None => "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".to_owned(),
+    };
+    reader.get_mut().write_all(response.as_bytes()).await
+}
+
+/// The answer registered for a request, if any: the method matches and the path, without its
+/// query string, ends with the registered one on a segment boundary.
+fn canned_for(answers: &Mutex<Vec<Canned>>, method: &str, path: &str) -> Option<Canned> {
+    let path = path.split('?').next().unwrap_or_default();
+    answers
+        .lock()
+        .expect("not poisoned")
+        .iter()
+        .find(|canned| {
+            let on_boundary = |rest: &str| rest.is_empty() || rest.ends_with('/') || canned.path.starts_with('/');
+            canned.method.eq_ignore_ascii_case(method)
+                && path.strip_suffix(canned.path.as_str()).is_some_and(on_boundary)
+        })
+        .cloned()
 }
 
 fn member() -> Value {

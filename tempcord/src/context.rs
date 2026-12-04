@@ -324,6 +324,13 @@ impl Context {
         self.respond(response).await
     }
 
+    /// Open the app's Activity in place. The response carries nothing: what opens is the
+    /// Activity the application is configured with.
+    pub async fn launch_activity(&self) -> crate::Result<()> {
+        self.0.state.store(REPLIED, Ordering::SeqCst);
+        self.respond(CreateInteractionResponse::LaunchActivity).await
+    }
+
     /// Open a modal. Only a command or a component may answer with one.
     pub async fn show_modal(&self, modal: CreateModal) -> crate::Result<()> {
         self.0.state.store(REPLIED, Ordering::SeqCst);
